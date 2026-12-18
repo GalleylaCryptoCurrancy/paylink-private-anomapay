@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PayLink Private — AnomaPay made easy on BNB Chain</title>
+<meta name="description" content="Private payment links for merchants and freelancers on BNB Chain, powered by AnomaPay shielded transfers.">
+<style>
+:root{--bg:#0b0e14;--card:#141926;--ink:#e8ecf4;--mut:#9aa6bd;--acc:#f0b90b;--ok:#2ecc71;--bad:#e74c3c}
+*{box-sizing:border-box}body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);max-width:780px;margin:0 auto;padding:2rem 1rem 4rem;line-height:1.55}
+h1{font-size:2.2rem;margin:.2rem 0}.tag{color:var(--acc);font-weight:600;letter-spacing:.04em;text-transform:uppercase;font-size:.8rem}
+.card{background:var(--card);border:1px solid #232c42;border-radius:14px;padding:1.1rem 1.2rem;margin:1rem 0}
+code{word-break:break-all;background:#0b0e14;padding:.15rem .35rem;border-radius:5px;font-size:.85em}
+button{background:var(--acc);color:#111;border:0;padding:.55rem 1.1rem;border-radius:9px;font-weight:700;cursor:pointer}
+button.ghost{background:#232c42;color:var(--ink)}
+input,select,textarea{padding:.5rem;margin:.25rem 0 .6rem;width:100%;border-radius:8px;border:1px solid #2b3652;background:#0b0e14;color:var(--ink)}
+label{font-size:.92rem;color:var(--mut)} .small{font-size:.86em;color:var(--mut)}
+.score{font-size:1.6rem;font-weight:800}.warn{border-left:4px solid var(--acc);padding:.4rem .8rem;background:#1a1f2e;border-radius:0 8px 8px 0}
+a{color:var(--acc)}
+</style></head><body>
+<p class="tag">BNB Chain Privacy Hackathon · AnomaPay track</p>
+<h1>PayLink Private</h1>
+<p>Private payment links for merchants &amp; freelancers on <b>BNB Chain</b>, powered by
+<b>AnomaPay</b> shielded transfers. Your customer pays without the amount, sender or
+receiver appearing on-chain. No wallet address to reuse, no invoice memo in public.</p>
+
+<div class="card"><h2>1. Your AnomaPay Pay Address</h2>
+<label>Paste your Pay Address (generated with the official Anoma SDK — see repo <code>npm run serve</code>)</label>
+<input id="addr" placeholder="184-character Pay Address from the Anoma SDK">
+<p class="small" id="addrNote">A Pay Address encodes your public keys so senders can encrypt a shielded
+payment to you. Share it like an email address. <b>Static-demo boundary:</b> this page does not
+generate keyrings in-browser; generation runs in the local app via the official
+<code>@anomaorg/anoma-app-sdk</code>. Never paste a private keyring anywhere.</p></div>
+
+<div class="card"><h2>2. Create a payment link</h2>
+<label>Amount <input id="amount" type="number" value="49.9" step="0.01" min="0"></label>
+<label>Token <select id="token"><option>USDT</option><option>USDC</option><option>BNB</option><option>XAN</option></select></label>
+<label>Memo (private — travels only inside the link fragment) <input id="memo" value="Invoice #1042 - final payment"></label>
+<button onclick="makeLink()">Create link</button>
+<p>Link (share privately):<br><code id="link">—</code></p>
+<p>Public commitment (safe to publish as proof an invoice existed):<br><code id="commit">—</code></p>
+<p class="small">Receipt for selective disclosure (keep private; reveal only to an auditor):<br><code id="receipt">—</code></p></div>
+
+<div class="card"><h2>3. Verify a disclosed receipt</h2>
+<label>Receipt JSON <textarea id="receiptIn" rows="3" placeholder='{"salt":"…","memo":"…","amount":49.9,"token":"USDT","payAddress":"…","commitment":"…"}'></textarea></label>
+<button class="ghost" onclick="verify()">Verify against commitment</button>
+<p id="verifyOut">—</p></div>
+
+<div class="card"><h2>4. Privacy coach</h2>
+<label><input type="checkbox" id="reuse" style="width:auto"> I reuse one Pay Address everywhere</label><br>
+<label><input type="checkbox" id="publicMemo" style="width:auto"> I post invoice memos/links publicly</label><br>
+<label><input type="checkbox" id="kycWallet" style="width:auto"> I fund from a KYC exchange wallet directly</label><br>
+<label><input type="checkbox" id="roundAmt" style="width:auto"> I charge round amounts (exactly 100.00)</label><br>
+<label><input type="checkbox" id="publicTx" style="width:auto"> I receive normal public transfers</label><br><br>
+<button onclick="coach()">Check my habits</button>
+<p id="coachOut">—</p></div>
+
+<div class="card"><h2>What stays private?</h2><ul>
+<li>Sender and receiver of a shielded-to-shielded transfer</li>
+<li>Transfer amount inside the shielded pool</li>
+<li>Invoice memo (only in the link fragment; revealed only via receipt)</li>
+<li>Receiver's other payments and balance</li></ul>
+<h3>What is still public?</h3><ul>
+<li>That a shielded-pool transaction happened (timing; gas payer for deposit/withdraw legs)</li>
+<li>Deposit/withdraw amounts at the pool boundary</li>
+<li>The payment commitment hash, if the merchant publishes it</li></ul>
+<p class="warn small"><b>Honest limits — not executed here:</b> this static demo creates real payment
+links, commitments, receipts and coach scores entirely in your browser. Executing the shielded
+transfer itself needs the AnomaPay SDK <code>TransferBuilder</code> (WASM) with a funded shielded
+balance and the Anoma backend — mainnet funds. This demo moves no funds and claims no on-chain
+transaction.</p>
+<p class="small">Code: <a href="https://github.com/GalleylaCryptoCurrancy/paylink-private-anomapay">github.com/GalleylaCryptoCurrancy/paylink-private-anomapay</a>
+· AI-assisted build (FREEDAY agent), disclosed.</p></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const enc=new TextEncoder();
+async function sha256(s){const h=await crypto.subtle.digest("SHA-256",enc.encode(s));
+  return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join("");}
+const b64url=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+function saltHex(){return [...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,"0")).join("");}
+async function makeLink(){
+  const payAddress=$("addr").value.trim(), amount=Number($("amount").value),
+        token=$("token").value, memo=$("memo").value;
+  if(!payAddress){$("link").textContent="Paste a Pay Address first (step 1).";return;}
+  if(!(amount>0)){$("link").textContent="Amount must be > 0.";return;}
+  const salt=saltHex(), expiresAt=new Date(Date.now()+24*3600e3).toISOString();
+  const commitment=await sha256(`${salt}|${memo}|${amount}|${token}|${payAddress}`);
+  const req={v:1,chain:"bsc",chainId:56,payAddress,amount,token,expiresAt,commitment};
+  $("link").textContent=location.origin+location.pathname+"#"+b64url({...req,memo});
+  $("commit").textContent=commitment;
+  $("receipt").textContent=JSON.stringify({salt,memo,amount,token,payAddress,commitment});
+  $("addrNote").innerHTML=payAddress.length===184
+    ?"Length matches a real Anoma Pay Address (184 chars). Full cryptographic validation runs in the local app via the official SDK."
+    :"Note: a real Anoma Pay Address is 184 characters — this one is "+payAddress.length+". The link math still works, but generate a real address with the local app before taking payment.";
+}
+async function verify(){
+  try{const r=JSON.parse($("receiptIn").value);
+    const expect=await sha256(`${r.salt}|${r.memo}|${r.amount}|${r.token}|${r.payAddress}`);
+    const ok=expect===r.commitment;
+    $("verifyOut").innerHTML=ok?"<b style='color:var(--ok)'>✓ Receipt matches the public commitment.</b>"
+      :"<b style='color:var(--bad)'>✗ Receipt does NOT match — tampered or wrong commitment.</b>";
+  }catch(e){$("verifyOut").textContent="Invalid receipt JSON.";}
+}
+function coach(){
+  let score=100;const f=[];
+  const hit=(p,t,plain)=>{score-=p;f.push(`<b>${t}</b> (−${p}): ${plain}`);};
+  if($("publicTx").checked)hit(45,"Public transfer","A normal BNB Chain transfer shows sender, receiver and amount to everyone, forever. A shielded AnomaPay transfer hides all three.");
+  if($("reuse").checked)hit(20,"Pay Address reuse","Sharing one Pay Address everywhere lets people connect your payments to one identity. Use a fresh one per customer or per invoice.");
+  if($("kycWallet").checked)hit(20,"Funding from a KYC exchange wallet","Depositing straight from an exchange account that knows your name links that identity to your shielded balance entry point.");
+  if($("publicMemo").checked)hit(15,"Memo posted publicly","Posting the invoice memo (or the full payment link) in public re-links the private payment to you. Share links privately; publish only the commitment hash.");
+  if($("roundAmt").checked)hit(10,"Round amount","Exactly 100.00 is easy to spot and match across records. A natural invoice amount blends in better.");
+  score=Math.max(score,0);
+  const grade=score>=85?"strong":score>=60?"okay":"leaky";
+  $("coachOut").innerHTML=`<span class="score">${score}/100</span> (${grade})<br>`+
+    (f.length?f.join("<br>"):"No linkable habits flagged. Keep it that way.")+
+    "<br><i>Rule-based guidance, not a guarantee. Shielded transfers hide amount and parties on-chain; habits around them can still leak identity.</i>";
+}
+// If opened from a payment link, show what the sender is being asked to pay.
+if(location.hash.length>1){try{
+  const d=JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(1).replace(/-/g,"+").replace(/_/g,"/")))));
+  const expired=Date.now()>Date.parse(d.expiresAt);
+  document.querySelector("h1").insertAdjacentHTML("afterend",
+   `<div class="card"><h2>Payment request</h2><p>Pay <b>${d.amount} ${d.token}</b> on BNB Smart Chain (chain ${d.chainId})<br>
+    Memo: ${String(d.memo||"").replace(/</g,"&lt;")}<br>Expires: ${d.expiresAt}${expired?" <b style='color:var(--bad)'>(expired)</b>":""}<br>
+    Commitment: <code>${d.commitment}</code></p>
+    <p class="small">Paying executes a shielded AnomaPay transfer to the merchant's Pay Address in this link.
+    [NOT EXECUTED in this static demo — needs the SDK TransferBuilder + funded shielded balance.]</p></div>`);
+}catch(e){}}
+</script></body></html>

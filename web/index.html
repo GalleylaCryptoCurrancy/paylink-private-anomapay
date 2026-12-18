@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PayLink Private — AnomaPay made easy on BNB Chain</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem;line-height:1.5}
+.card{border:1px solid #ccc;border-radius:12px;padding:1rem;margin:1rem 0}
+code{word-break:break-all;background:#f4f4f4;padding:.1rem .3rem;border-radius:4px}
+button{padding:.5rem 1rem;border-radius:8px;cursor:pointer}
+input,select{padding:.4rem;margin:.2rem 0;width:100%;box-sizing:border-box}
+.small{font-size:.85em;color:#555}
+</style></head><body>
+<h1>PayLink Private</h1>
+<p>Private payment links for merchants &amp; freelancers on <b>BNB Chain</b>, powered by
+<b>AnomaPay</b> shielded transfers. Your customer pays without the amount, sender or
+receiver appearing on-chain. No wallet address to reuse, no invoice memo in public.</p>
+
+<div class="card"><h2>1. Your Pay Address</h2>
+<button onclick="merchant()">Generate my Pay Address</button>
+<p><code id="addr">—</code></p>
+<p class="small">A real Anoma Pay Address (official SDK): it encodes your public keys so
+senders can encrypt a shielded payment to you. Share it like an email address.</p></div>
+
+<div class="card"><h2>2. Create a payment link</h2>
+<label>Amount <input id="amount" type="number" value="49.9" step="0.01"></label>
+<label>Token <select id="token"><option>USDT</option><option>USDC</option><option>BNB</option><option>XAN</option></select></label>
+<label>Memo (private, only inside the link) <input id="memo" value="Invoice #1042 - final payment"></label>
+<button onclick="request()">Create link</button>
+<p>Link (share privately): <code id="link">—</code></p>
+<p>Public commitment (safe to publish as proof): <code id="commit">—</code></p></div>
+
+<div class="card"><h2>3. Privacy coach</h2>
+<label><input type="checkbox" id="reuse" style="width:auto"> I reuse one Pay Address everywhere</label><br>
+<label><input type="checkbox" id="publicMemo" style="width:auto"> I post invoice memos/links publicly</label><br>
+<label><input type="checkbox" id="kycWallet" style="width:auto"> I fund from a KYC exchange wallet directly</label><br>
+<button onclick="coach()">Check my habits</button>
+<p id="coachOut">—</p></div>
+
+<div class="card"><h2>What stays private?</h2><ul id="priv"></ul>
+<h3>What is still public?</h3><ul id="pub"></ul>
+<p class="small">Honest limits: this demo generates real Pay Addresses and payment links
+locally. Executing the shielded transfer needs the AnomaPay SDK in-browser with a funded
+shielded balance. Deposit/withdraw legs at the pool boundary are visible; shielded-to-shielded
+transfers hide sender, receiver and amount.</p></div>
+
+<script>
+let addr="";
+async function merchant(){const r=await(await fetch("/api/merchant")).json();
+  addr=r.payAddress;document.getElementById("addr").textContent=addr;}
+async function request(){if(!addr)await merchant();
+  const q=new URLSearchParams({payAddress:addr,amount:amount.value,token:token.value,memo:memo.value});
+  const r=await(await fetch("/api/request?"+q)).json();
+  link.textContent=r.link||r.error;commit.textContent=r.request?.commitment||"—";}
+async function coach(){const q=new URLSearchParams({
+  reuse:reuse.checked?1:0,publicMemo:publicMemo.checked?1:0,kycWallet:kycWallet.checked?1:0});
+  const r=await(await fetch("/api/coach?"+q)).json();
+  coachOut.innerHTML="<b>Score "+r.score+"/100 ("+r.grade+")</b><br>"+
+    r.findings.map(f=>"- "+f.title+": "+f.plain).join("<br>")+"<br><i>"+r.note+"</i>";}
+fetch("/api/revealed").then(r=>r.json()).then(r=>{
+  priv.innerHTML=r.staysPrivate.map(x=>"<li>"+x+"</li>").join("");
+  pub.innerHTML=r.publicOnChain.map(x=>"<li>"+x+"</li>").join("");});
+</script></body></html>

@@ -1,0 +1,1 @@
+{"name":"paylink-private","version":"0.1.0","type":"module","private":true,"description":"AnomaPay made easy: private payment links for BNB Chain merchants and freelancers","scripts":{"test":"node --test test/paylink.test.js","demo":"node src/demo.js","serve":"node src/serve.js"},"dependencies":{"@anomaorg/anoma-app-sdk":"2.0.1"},"engines":{"node":">=22"}}
